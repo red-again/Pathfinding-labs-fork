@@ -1,38 +1,53 @@
+# The "terraform" block defines settings for Terraform itself.
+# Here, we specify that this project requires the "aws" provider from HashiCorp, 
+# which is the official plugin that translates Terraform code into AWS API commands.
 terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.0"
+      version = "~> 6.0" // Use version 6.x of the AWS provider plugin
     }
   }
 }
 
+# "locals" defines local variables inside Terraform. 
+# Locals are like helper constants in programming—they let us calculate a value 
+# once and reuse it under a friendly name.
 locals {
-  # Fall back to prod profile when dev/ops profiles are not configured
-  # This allows single-account mode to work without errors
+  # Here we resolve which AWS CLI profile to use. If the user did not configure 
+  # a separate "dev" or "ops" profile, we fall back to their "prod" profile.
+  # This makes it easy to run single-account scenarios without errors.
   effective_dev_profile      = coalesce(var.dev_account_aws_profile, var.prod_account_aws_profile)
   effective_ops_profile      = coalesce(var.operations_account_aws_profile, var.prod_account_aws_profile)
   effective_attacker_profile = coalesce(var.attacker_account_aws_profile, var.prod_account_aws_profile)
 }
 
+# A "provider" block configures how Terraform connects to an API.
+# Since Pathfinding Labs supports cross-account attacks, we define 4 separate AWS connections.
+# We use the "alias" parameter to give each connection a distinct name.
+
+# Connection 1: The Development Account provider
 provider "aws" {
   alias   = "dev"
   profile = local.effective_dev_profile
   region  = var.aws_region
 }
 
+# Connection 2: The Operations Account provider
 provider "aws" {
   alias   = "operations"
   profile = local.effective_ops_profile
   region  = var.aws_region
 }
 
+# Connection 3: The primary Production Account provider
 provider "aws" {
   alias   = "prod"
   profile = var.prod_account_aws_profile
   region  = var.aws_region
 }
 
+# Connection 4: An Attacker-controlled AWS Account provider (for simulating external access)
 provider "aws" {
   alias      = "attacker"
   profile    = var.attacker_account_use_iam_user ? null : local.effective_attacker_profile
@@ -44,8 +59,9 @@ provider "aws" {
 # =============================================================================
 # AUTOMATIC ACCOUNT ID DISCOVERY
 # =============================================================================
-# These data sources derive account IDs from the configured AWS profiles,
-# eliminating the need for users to manually specify account IDs.
+# "data" blocks query existing info from the cloud API (rather than creating resources).
+# We use "aws_caller_identity" to automatically ask AWS: "What is the Account ID of the 
+# profile I just authenticated with?" This saves the user from having to type it in manually.
 
 data "aws_caller_identity" "prod" {
   provider = aws.prod
@@ -64,15 +80,17 @@ data "aws_caller_identity" "attacker" {
 }
 
 locals {
-  # Derive account IDs from the configured profiles
-  # If a user provides an explicit account ID variable, use that instead (for backward compatibility)
+  # Derive account IDs from the configured profiles.
+  # If a user supplied an explicit account ID as an input variable, we use that instead.
   prod_account_id       = var.prod_account_id != "" ? var.prod_account_id : data.aws_caller_identity.prod.account_id
   dev_account_id        = var.dev_account_id != "" ? var.dev_account_id : data.aws_caller_identity.dev.account_id
   operations_account_id = var.operations_account_id != "" ? var.operations_account_id : data.aws_caller_identity.operations.account_id
   attacker_account_id   = var.attacker_account_id != "" ? var.attacker_account_id : data.aws_caller_identity.attacker.account_id
 }
 
-# Random suffix for globally namespaced resources to prevent conflicts
+# "resource" blocks tell Terraform to create something.
+# We create a random 6-character string. Many AWS resources (like S3 buckets) 
+# must have globally unique names, so we append this random suffix to prevent conflicts.
 resource "random_string" "resource_suffix" {
   length  = 6
   upper   = false

@@ -21,21 +21,32 @@ const DefaultFlagFileName = "flags.default.yaml"
 
 var initFlagFile string
 
+// "initCmd" defines the CLI subcommand: `plabs init`.
+// We configure its usage descriptions, help prompts, and tell it which function to run.
 var initCmd = &cobra.Command{
-	Use:   "init",
-	Short: "Initialize plabs and configure your AWS accounts",
+	Use:   "init", // What the user writes in the command line (e.g. `plabs init`)
+	Short: "Initialize plabs and configure your AWS accounts", // Short help overview
 	Long: `Initialize plabs by:
   1. Checking for/downloading terraform
   2. Cloning the pathfinding-labs repository
   3. Running the setup wizard to configure AWS accounts
   4. Loading CTF flag values (from --flag-file or flags.default.yaml in the repo)
   5. Creating terraform.tfvars
-  6. Running terraform init`,
+  6. Running terraform init`, // Full help details
+	
+	// "RunE" points to the function to execute when this command is run by the user.
 	RunE: runInit,
 }
 
+// "runInit" is the core function called when the user types `plabs init`.
+// It takes two inputs:
+// - "cmd": a reference to the Cobra command itself.
+// - "args": any trailing text arguments the user typed (like "plabs init arg1 arg2").
+// It returns an "error" if something fails, or "nil" (empty/no error) if it succeeds.
 func runInit(cmd *cobra.Command, args []string) error {
-	// Determine the active workspace so init targets the right environment.
+	// First, load any existing configuration from disk (stored in the user's home directory).
+	// "Load()" returns the configuration and an error. We ignore the error using "_" since it's okay 
+	// if this is the very first time plabs is run and no config file exists yet.
 	existingCfg, _ := config.Load()
 	activeWorkspace := "default"
 	var existingWS *config.WorkspaceConfig
@@ -44,18 +55,24 @@ func runInit(cmd *cobra.Command, args []string) error {
 		existingWS = existingCfg.Active()
 	}
 
-	// Compute paths for the active workspace (respects dev mode if already set).
+	// Determine if the user is running in "dev-mode" (using their local copy of this repository 
+	// for testing changes) rather than the default managed copy.
 	var devMode bool
 	var devModePath string
 	if existingWS != nil {
 		devMode = existingWS.DevMode
 		devModePath = existingWS.DevModePath
 	}
+	
+	// Compute the filesystem paths (where to clone, store binaries, etc.) for the current workspace.
 	paths, err := repo.GetPathsForWorkspace(activeWorkspace, devMode, devModePath)
 	if err != nil {
+		// If we can't figure out paths, we stop and return the error.
+		// "fmt.Errorf" wraps our custom message around the original error ("%w") so it remains clear.
 		return fmt.Errorf("failed to get paths: %w", err)
 	}
 
+	// Create reusable text coloration functions so we can print pretty green, yellow, cyan, and red text.
 	green := color.New(color.FgGreen).SprintFunc()
 	yellow := color.New(color.FgYellow).SprintFunc()
 	cyan := color.New(color.FgCyan).SprintFunc()
@@ -70,17 +87,21 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Println()
 
 	// Step 1: Check required tools
+	// We call our helper function "checkDependencies" to verify if git and the AWS CLI are installed.
 	fmt.Println("[1/5] Checking required tools...")
 	if err := checkDependencies(green, yellow, red); err != nil {
 		return err
 	}
 
 	// Step 2: Create directories
+	// We need local directories on disk to store configurations, logs, and downloaded binaries.
+	// We call "paths.EnsureDirectories()" to create these folders if they don't already exist.
 	fmt.Printf("[2/5] Creating directories at %s\n", paths.PlabsRoot)
 	if err := paths.EnsureDirectories(); err != nil {
 		return fmt.Errorf("failed to create directories: %w", err)
 	}
-	// Also ensure workspace-specific repo directory exists for non-default workspaces
+	// If the user has a custom workspace name (like "lab-1" instead of "default"), 
+	// we create a separate sub-folder for that workspace's files.
 	if activeWorkspace != "default" {
 		if err := os.MkdirAll(filepath.Dir(paths.RepoPath), 0755); err != nil {
 			return fmt.Errorf("failed to create workspace directory: %w", err)
@@ -89,12 +110,16 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Println(green("      Directories created"))
 
 	// Step 3: Check for/download terraform
+	// Pathfinding Labs uses Terraform to deploy the vulnerable AWS resources.
+	// Instead of requiring the user to install Terraform manually, plabs checks if it is present.
+	// If it is not, plabs downloads the correct version (1.5.7) automatically.
 	fmt.Println("[3/5] Checking for terraform...")
 	installer := terraform.NewInstaller(paths.BinPath)
 	tfPath, installResult, err := installer.EnsureInstalled()
 	if err != nil {
 		return fmt.Errorf("failed to ensure terraform is installed: %w", err)
 	}
+	// Check the results of our check/installation and print a helpful status message.
 	switch installResult {
 	case terraform.InstallResultFreshInstall:
 		fmt.Printf(green("      Terraform v%s installed to %s\n"), terraform.TerraformVersion, tfPath)
@@ -105,6 +130,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 	}
 
 	// Step 4: Clone repository (skip for dev mode workspaces)
+	// We need all the lab definitions, demo scripts, and Terraform files.
+	// If we are in "dev mode", we use your local copy. Otherwise, we clone it from GitHub.
 	fmt.Println("[4/5] Setting up pathfinding-labs repository...")
 	if devMode {
 		fmt.Printf(yellow("      Dev mode: using local repository at %s\n"), devModePath)
@@ -112,6 +139,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("dev mode path does not appear to be a pathfinding-labs repository: %s", devModePath)
 		}
 	} else if paths.RepoExists() {
+		// If the repository is already present on disk, we don't need to clone it again.
 		fmt.Println(yellow("      Repository already exists, skipping clone"))
 
 		hasChanges, err := repo.HasLocalChanges(paths.RepoPath)
@@ -121,6 +149,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 			fmt.Println(yellow("      Note: Local changes detected in repository"))
 		}
 	} else {
+		// If the folder is empty, we execute a git clone command to download the code.
 		fmt.Printf("      Cloning to %s\n", paths.RepoPath)
 		if err := repo.Clone(paths.RepoPath); err != nil {
 			return fmt.Errorf("failed to clone repository: %w", err)
@@ -129,6 +158,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 	}
 
 	// Step 5: Run setup wizard
+	// We run an interactive wizard that prompts the user in the command line for 
+	// their AWS CLI profile names (like "default" or "my-prod-profile") and regions.
 	fmt.Println("[5/5] Running setup wizard (AWS profile configuration)...")
 
 	wizard := config.NewWizard()
@@ -137,8 +168,9 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("setup wizard failed: %w", err)
 	}
 
-	// Load CTF flag values. Explicit --flag-file wins. Otherwise fall back to
-	// flags.default.yaml in the terraform directory if it exists.
+	// Load CTF flag values. 
+	// Each challenge has a hidden flag value (like flag{EXAMPLE_FLAG}) that you're trying to find.
+	// We read these flag definitions from the local file and load them into memory.
 	flagFilePath := initFlagFile
 	if flagFilePath == "" {
 		candidate := filepath.Join(paths.TerraformDir, DefaultFlagFileName)
@@ -156,7 +188,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 	}
 	newWS.Initialized = true
 
-	// Merge the wizard result into the top-level config and save.
+	// Merge the wizard results (AWS profiles, regions, flags) into the global configuration.
+	// If there is no existing configuration file, we initialize a new one.
 	topCfg := existingCfg
 	if topCfg == nil {
 		topCfg = &config.Config{
@@ -172,17 +205,21 @@ func runInit(cmd *cobra.Command, args []string) error {
 	newWS.DevModePath = devModePath
 	topCfg.Workspaces[activeWorkspace] = newWS
 
+	// Save the updated configuration to the config file on the local filesystem.
 	if err := topCfg.Save(); err != nil {
 		return fmt.Errorf("failed to save config: %w", err)
 	}
 
-	// Generate terraform.tfvars from workspace config
+	// Translate the CLI configuration into a file named "terraform.tfvars".
+	// Terraform automatically reads this file to get variable inputs like profile names and regions.
 	if err := newWS.SyncTFVars(paths.TerraformDir); err != nil {
 		return fmt.Errorf("failed to create terraform.tfvars: %w", err)
 	}
 	fmt.Println(green("      Configuration saved"))
 
 	// Run terraform init
+	// Here, the Go code invokes the downloaded Terraform binary to run `terraform init`.
+	// This command tells Terraform to download the AWS provider plugin so it can communicate with AWS APIs.
 	fmt.Println()
 	fmt.Println("Running terraform init...")
 	runner := terraform.NewRunner(paths.BinPath, paths.TerraformDir)
