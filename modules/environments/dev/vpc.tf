@@ -1,8 +1,10 @@
-# Dynamically fetch available AZs in the current region
+# Dynamically fetch available AZs in the current region.
+# data blocks query existing read-only metadata from AWS without creating infrastructure.
 data "aws_availability_zones" "available" {
   state = "available"
 }
 
+# resource blocks define managed infrastructure resources that Terraform will create, update, or destroy.
 resource "aws_vpc" "pathfinding" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = "true"
@@ -35,6 +37,7 @@ resource "aws_subnet" "pathfindingoperational-1" {
   vpc_id                  = aws_vpc.pathfinding.id
   cidr_block              = "10.0.1.0/24"
   map_public_ip_on_launch = "true"
+  # List indexing syntax [0] resolves the first string value from the availability zone names attribute.
   availability_zone       = data.aws_availability_zones.available.names[0]
   tags = {
     Name = "pathfinding Operational Subnet 1"

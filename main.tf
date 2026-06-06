@@ -27,6 +27,7 @@ locals {
 # We use the "alias" parameter to give each connection a distinct name.
 
 # Connection 1: The Development Account provider
+# alias defines an alternate configuration for the provider, allowing resources to target different credentials/regions.
 provider "aws" {
   alias   = "dev"
   profile = local.effective_dev_profile
@@ -62,7 +63,7 @@ provider "aws" {
 # "data" blocks query existing info from the cloud API (rather than creating resources).
 # We use "aws_caller_identity" to automatically ask AWS: "What is the Account ID of the 
 # profile I just authenticated with?" This saves the user from having to type it in manually.
-
+# aws_caller_identity fetches the authenticated identity metadata from AWS.
 data "aws_caller_identity" "prod" {
   provider = aws.prod
 }
@@ -104,6 +105,7 @@ resource "random_string" "resource_suffix" {
 ##############################################################################
 
 # Prod environment (enabled by default)
+# count = condition ? 1 : 0 evaluates a ternary conditional expression to control resource instantiation.
 module "prod_environment" {
   count  = var.enable_prod_environment ? 1 : 0
   source = "./modules/environments/prod"
@@ -332,6 +334,7 @@ module "single_account_privesc_one_hop_to_admin_apprunner_002_apprunner_updatese
   flag_value                       = lookup(local.effective_flags, "apprunner-002-to-admin", "flag{MISSING}")
 
   # Ensure service-linked role is created first and destroyed last
+  # depends_on forces a strict ordering dependency during the Terraform plan and apply execution.
   depends_on = [module.prod_environment]
 }
 

@@ -3,5 +3,6 @@ locals {
   # plabs from flags.default.yaml or a vendor override file) takes precedence,
   # so CTF operators can customize values without touching Terraform source.
   # Raw `terraform apply` with no plabs config still produces real flag values.
+  # merge combines elements of multiple map values into a single map, with rightmost maps overriding keys in earlier ones.
   effective_flags = merge(var.scenario_flag_defaults, var.scenario_flags)
 }

@@ -15,7 +15,7 @@ import (
 // executing our program. Every Go executable must have exactly one main function.
 func main() {
 	// Here, we call the "Execute" function from our "cmd" package.
-	// If the execution returns an error (represented by "err != nil"), it means something went wrong.
+	// This block uses Go's short variable declaration within the scope of an if statement to catch execution errors.
 	if err := cmd.Execute(); err != nil {
 		// "os.Exit(1)" terminates the program immediately and tells the operating system 
 		// that the program failed (exit code 1 indicates an error, 0 indicates success).

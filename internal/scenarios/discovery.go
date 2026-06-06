@@ -29,6 +29,7 @@ func (d *Discovery) WithIncludeBeta(v bool) *Discovery {
 func (d *Discovery) DiscoverAll() ([]*Scenario, error) {
 	var scenarios []*Scenario
 
+	// Walk processes directory trees. The inline func acts as a closure callback executed for each path traversed.
 	err := filepath.Walk(d.basePath, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
@@ -63,7 +64,7 @@ func (d *Discovery) DiscoverAll() ([]*Scenario, error) {
 		return nil, err
 	}
 
-	// Sort scenarios by ID for consistent ordering
+	// sort.Slice takes a slice and a custom comparator function to dynamically sort the elements in place.
 	sort.Slice(scenarios, func(i, j int) bool {
 		return scenarios[i].ID() < scenarios[j].ID()
 	})
@@ -192,7 +193,7 @@ func (d *Discovery) FindByIDs(ids []string) ([]*Scenario, []string, error) {
 		id = strings.ToLower(strings.TrimSpace(id))
 		matched := false
 
-		// First try exact UniqueID match
+		// The comma-ok idiom "s, ok := map[key]" retrieves a value and returns a boolean indicating key existence.
 		if s, ok := uniqueIDLookup[id]; ok {
 			if !seen[s.Terraform.VariableName] {
 				found = append(found, s)

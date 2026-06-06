@@ -3,6 +3,7 @@
 # Script to create AWS profiles for Pathfinding-labs project using pathfinding starting users
 # This script should be run after terraform apply to get the access keys
 
+# set -e instructs the shell to terminate immediately if any command returns a non-zero exit status.
 set -e  # Exit on any error
 
 echo "🔧 Creating Pathfinding-labs AWS profiles for all environments..."
@@ -43,11 +44,13 @@ for env in "dev" "prod" "operations"; do
     fi
 done
 
+# ${#array[@]} returns the total count of elements in the array, and -gt is the numeric greater-than operator.
 if [ ${#existing_profiles[@]} -gt 0 ]; then
     echo ""
     echo "⚠️  Found ${#existing_profiles[@]} existing profile(s)"
     read -p "Do you want to overwrite existing profiles? (y/N): " -n 1 -r
     echo
+    # The =~ operator performs a regular expression match check against the user's input.
     if [[ ! $REPLY =~ ^[Yy]$ ]]; then
         echo "⏭️  Skipping existing profiles. Only creating new ones."
         OVERWRITE_EXISTING=false
@@ -60,6 +63,7 @@ else
 fi
 
 # Check if AWS CLI is installed
+# command -v checks if a command is executable, and &> /dev/null redirects both standard output and error to the null device.
 if ! command -v aws &> /dev/null; then
     echo "❌ AWS CLI is not installed. Please install it first."
     exit 1

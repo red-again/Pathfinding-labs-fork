@@ -18,7 +18,8 @@ type Runner struct {
 	extraEnv  []string // additional env vars injected into every terraform subprocess
 }
 
-// NewRunner creates a new terraform runner
+// NewRunner creates a new terraform runner.
+// The return type *Runner is a pointer to a Runner struct, and &Runner allocates a new struct and returns its memory address.
 func NewRunner(binDir, workDir string) *Runner {
 	return &Runner{
 		workDir:   workDir,
@@ -27,8 +28,7 @@ func NewRunner(binDir, workDir string) *Runner {
 }
 
 // SetExtraEnv sets additional environment variables to inject into every
-// terraform subprocess (e.g. TF_VAR_* credential variables that must not be
-// written to terraform.tfvars on disk).
+// terraform subprocess. (r *Runner) is a pointer receiver, allowing the method to modify the caller's struct fields.
 func (r *Runner) SetExtraEnv(env []string) {
 	r.extraEnv = env
 }
@@ -45,6 +45,7 @@ func (r *Runner) ensureTerraform() error {
 	}
 
 	path, _, err := r.installer.EnsureInstalled()
+	// Checks if the err variable is not empty, representing a typical error check pattern in Go.
 	if err != nil {
 		return err
 	}
@@ -91,11 +92,13 @@ func (r *Runner) Apply(autoApprove bool) error {
 		return err
 	}
 
+	// []string{"apply"} declares a dynamic slice of strings with a single initial element.
 	args := []string{"apply"}
 	if autoApprove {
 		args = append(args, "-auto-approve")
 	}
 
+	// The '...' suffix unpacks the elements of the args slice to pass them as individual variadic arguments.
 	cmd := exec.Command(r.tfPath, args...)
 	cmd.Dir = r.workDir
 	cmd.Env = r.buildEnv()
@@ -367,7 +370,8 @@ func (r *Runner) GetAllModuleResources() (map[string][]string, error) {
 	return parseAllModuleARNs(out.Bytes())
 }
 
-// tfShowJSON represents the structure of terraform show -json output
+// tfShowJSON represents the structure of terraform show -json output.
+// `json:"values"` is a struct field tag directing the json package's serialization and deserialization mapping.
 type tfShowJSON struct {
 	Values *tfStateValues `json:"values"`
 }

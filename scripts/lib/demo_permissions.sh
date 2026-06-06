@@ -25,12 +25,14 @@
 #   PL_RESTRICT_PERMISSIONS=1  - Apply helpful permission restrictions (for validation use only)
 
 # Guard against double-sourcing
+# [ -n "$VAR" ] checks if a variable is not empty, serving here to avoid loading the library twice.
 if [ -n "$_DEMO_PERMISSIONS_LOADED" ]; then
     return 0 2>/dev/null || true
 fi
 _DEMO_PERMISSIONS_LOADED=1
 
 # Colors (reuse from parent script if available, otherwise define)
+# ${var:-default} evaluates to the value of var if defined and non-empty, otherwise falls back to the default string.
 _DP_YELLOW="${YELLOW:-\033[1;33m}"
 _DP_GREEN="${GREEN:-\033[0;32m}"
 _DP_RED="${RED:-\033[0;31m}"
@@ -286,6 +288,7 @@ restore_helpful_permissions() {
     if [ ${#_DP_RESTRICTED_PRINCIPALS[@]} -gt 0 ]; then
         echo -e "${_DP_YELLOW}[demo_permissions] Restoring helpful permissions...${_DP_NC}"
         for entry in "${_DP_RESTRICTED_PRINCIPALS[@]}"; do
+            # %%:* removes the longest matching suffix of :* from entry, while ##*: removes the longest matching prefix of *: from entry.
             local principal_name="${entry%%:*}"
             local principal_type="${entry##*:}"
             _dp_remove_deny_policy "$principal_name" "$principal_type"
@@ -345,6 +348,7 @@ setup_demo_restriction_trap() {
     fi
 
     trap '_dp_interrupt_handler' INT TERM
+    # trap schedules a command handler to execute when the shell intercepts specific signals or exits (EXIT).
     trap '_dp_exit_handler'      EXIT
 }
 

@@ -61,6 +61,7 @@ variable "attacker_iam_user_access_key" {
   description = "Access key ID for the attacker IAM admin user (when use_iam_user is true)"
   type        = string
   default     = ""
+  # sensitive = true redacts the variable value from Terraform console outputs and logs to prevent credential exposure.
   sensitive   = true
 }
 

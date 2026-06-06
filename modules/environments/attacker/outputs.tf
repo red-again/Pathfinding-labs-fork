@@ -1,5 +1,7 @@
+# output blocks expose resource attributes to the parent module or CLI output commands.
 output "attacker_account_id" {
   description = "The account ID of the attacker account"
+  # value maps the return output parameter to the configured resource attribute or local/variable.
   value       = var.attacker_account_id
 }
 

@@ -20,9 +20,7 @@ type ValidationResult struct {
 }
 
 // LoadAWSConfig returns an AWS SDK config for the given profile.
-// Profile must be non-empty; call sites are responsible for checking whether an
-// environment is configured before calling this. This function never falls back to
-// the SDK default credential chain — if the profile is wrong, it fails loudly.
+// context.Context is standard in Go for carrying deadlines, cancellation signals, and request-scoped metadata across API calls.
 func LoadAWSConfig(ctx context.Context, profile string) (awssdk.Config, error) {
 	if profile == "" {
 		return awssdk.Config{}, fmt.Errorf("no AWS profile configured for this environment — run 'plabs init' to set one up")
@@ -36,6 +34,7 @@ func LoadAWSConfig(ctx context.Context, profile string) (awssdk.Config, error) {
 // credential_process (aws-vault, etc.), static keys, env vars — without
 // plabs needing to know anything about how the profile is configured.
 func ValidateProfile(profile string) ValidationResult {
+	// Initializes a struct literal specifying the Profile field directly.
 	result := ValidationResult{
 		Profile: profile,
 	}
@@ -100,8 +99,10 @@ func ValidatePrimaryProfile(profile string) error {
 	return nil
 }
 
-// GetUniqueProfiles returns a deduplicated list of non-empty profiles
+// GetUniqueProfiles returns a deduplicated list of non-empty profiles.
+// The '...string' syntax defines a variadic parameter, allowing the function to accept zero or more string arguments.
 func GetUniqueProfiles(profiles ...string) []string {
+	// make initializes a map, which we use here as a set to filter duplicates.
 	seen := make(map[string]bool)
 	var unique []string
 

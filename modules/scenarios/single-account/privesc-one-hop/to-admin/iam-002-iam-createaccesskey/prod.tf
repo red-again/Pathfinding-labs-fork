@@ -16,6 +16,7 @@ terraform {
 }
 
 # Scenario-specific starting user
+# Declares the IAM User principal that serves as the entrypoint for the privilege escalation demonstration.
 resource "aws_iam_user" "starting_user" {
   force_destroy = true
   provider      = aws.prod
@@ -36,6 +37,7 @@ resource "aws_iam_access_key" "starting_user_key" {
 }
 
 # Policy for the starting user (can create access keys for admin user)
+# Declares an inline policy containing the vulnerable iam:CreateAccessKey action used to escalate privileges.
 resource "aws_iam_user_policy" "starting_user_policy" {
   provider = aws.prod
   name     = "pl-prod-iam-002-to-admin-starting-user-policy"
@@ -93,6 +95,7 @@ resource "aws_iam_user_policy_attachment" "admin_access" {
 # (prod) account and is readable by any principal with ssm:GetParameter on the
 # parameter ARN — in practice this means any admin-equivalent principal, since
 # AdministratorAccess grants the required permission implicitly.
+# Creates an SSM Parameter Store resource to house the target flag.
 resource "aws_ssm_parameter" "flag" {
   provider    = aws.prod
   name        = "/pathfinding-labs/flags/iam-002-to-admin"

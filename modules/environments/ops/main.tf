@@ -12,7 +12,7 @@ terraform {
 # =============================================================================
 # AWS Budgets to protect against unexpected costs
 # Alerts at 50%, 80%, 100% actual spend and 100% forecasted spend
-
+# count uses conditional logic to allocate resources depending on boolean parameters.
 resource "aws_budgets_budget" "monthly_cost" {
   count = var.enable_budget_alerts && var.budget_alert_email != "" ? 1 : 0
 

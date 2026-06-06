@@ -12,7 +12,7 @@ terraform {
 # =============================================================================
 # AWS Budgets to protect against unexpected costs
 # Alerts at 50%, 80%, 100% actual spend and 100% forecasted spend
-
+# count uses a conditional expression to only create this resource if budget alerts are enabled and email is configured.
 resource "aws_budgets_budget" "monthly_cost" {
   count = var.enable_budget_alerts && var.budget_alert_email != "" ? 1 : 0
 
